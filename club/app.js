@@ -21,14 +21,38 @@ const $ = sel => app.querySelector(sel);
 const on = (sel, ev, fn) => app.querySelectorAll(sel).forEach(el => el.addEventListener(ev, fn));
 async function q(p) { const { data, error } = await p; if (error) throw error; return data; }
 
+const weekStart = n => new Date(2026, 11, 9 + 7 * n);
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const IC = {
+  home: '<path d="M4 10.5 12 4l8 6.5V20H4z"/>',
+  quiz: '<circle cx="12" cy="12" r="8"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.8.9c0 1.6-2.3 2.2-2.3 3.4"/>',
+  tasks: '<rect x="4" y="4" width="16" height="16" rx="5"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+  board: '<path d="M5 5h14v10H10l-5 4z"/>',
+  status: '<path d="M6 19V11M12 19V5M18 19v-5"/>',
+  weeks: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  admin: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  pen: '<path d="M5 19h14M7 15l8.5-8.5 2 2L9 17H7z"/>',
+  clock: '<path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="8"/>',
+  doc: '<path d="M7 4h7l4 4v12H7z"/><path d="M14 4v4h4"/>'
+};
+const svg = k => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k] || ''}</svg>`;
+const CHEV = '<svg class="chev" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m1.5 1.5 5 5.5-5 5.5"/></svg>';
+function ring(size, sw, frac, kind, text, label) {
+  const c = size / 2, r = c - sw / 2 - 1, len = 2 * Math.PI * r, d = Math.max(0, Math.min(1, frac || 0)) * len;
+  return `<span class="ring" style="width:${size}px;height:${size}px"><svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="${esc(label)}"><circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke-width="${sw}" style="stroke:var(--${kind}-track)"/>${d > 0 ? `<circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${d.toFixed(1)} ${len.toFixed(1)}" transform="rotate(-90 ${c} ${c})" style="stroke:var(--${kind})"/>` : ''}</svg><span>${text}</span></span>`;
+}
 function shell(head, body, tab) {
-  const tabs = canAct()
-    ? [['#/', '이번 주', 'home'], ['#/quiz', '퀴즈', 'quiz'], ['#/tasks', '과제', 'tasks'], ['#/board', '나눔', 'board'], ['#/status', '현황', 'status']]
-    : [['#/', '이번 주', 'home'], ['#/weeks', '주차', 'weeks'], ['#/board', '나눔', 'board'], ['#/status', '현황', 'status']];
-  app.innerHTML = `<header class="top"><div class="top-in"><div><p class="brand">한바퀴 클럽${isOwner() ? ' · <a href="#/admin">관리</a>' : ''}</p>${head}</div>
-    <div class="row"><span class="tiny">${esc(S.me.name)}${S.me.role === 'viewer' ? ' (조언자)' : ''}</span><button class="btn ghost sm" id="logout">나가기</button></div></div></header>
+  const tabs = isOwner()
+    ? [['#/', '이번 주', 'home'], ['#/quiz', '퀴즈', 'quiz'], ['#/tasks', '과제', 'tasks'], ['#/board', '나눔', 'board'], ['#/admin', '관리', 'admin']]
+    : canAct()
+      ? [['#/', '이번 주', 'home'], ['#/quiz', '퀴즈', 'quiz'], ['#/tasks', '과제', 'tasks'], ['#/board', '나눔', 'board'], ['#/status', '현황', 'status']]
+      : [['#/', '이번 주', 'home'], ['#/weeks', '주차', 'weeks'], ['#/board', '나눔', 'board'], ['#/status', '현황', 'status']];
+  const roleName = { owner: '관리자', member: '참여자', viewer: '조언자' }[S.me.role] || '';
+  document.body.classList.toggle('owner', isOwner());
+  app.innerHTML = `<header class="top"><div class="brandrow"><p class="brand">한바퀴 클럽${S.me.role !== 'member' ? `<span class="badge ${S.me.role}">${roleName}</span>` : ''}</p>
+    <details class="me"><summary class="avatar" aria-label="내 계정 ${esc(S.me.name)}">${esc(String(S.me.name).slice(0, 2))}</summary><div class="menu"><p class="tiny">${esc(S.me.name)} · ${roleName}</p>${isOwner() ? '<a class="btn ghost sm" href="#/status">실천 현황</a>' : ''}<button class="btn ghost sm" id="logout">나가기</button></div></details></div>${head}</header>
     <main class="wrap">${body}</main>
-    <nav class="nav">${tabs.map(([h, l, k]) => `<a href="${h}" class="${k}${k === tab ? ' on' : ''}">${l}</a>`).join('')}</nav>`;
+    <nav class="nav" aria-label="메뉴">${tabs.map(([h, l, k]) => `<a href="${h}" class="${k}${k === tab ? ' on' : ''}"${k === tab ? ' aria-current="page"' : ''}>${svg(k)}${l}</a>`).join('')}</nav>`;
   $('#logout').addEventListener('click', async () => { await sb.auth.signOut(); location.hash = ''; boot(); });
 }
 function fail(e) { console.error(e); app.insertAdjacentHTML('afterbegin', `<p class="pad err">문제가 생겼어요: ${esc(e.message || e)}</p>`); }
@@ -36,9 +60,9 @@ function fail(e) { console.error(e); app.insertAdjacentHTML('afterbegin', `<p cl
 // ---------- auth ----------
 function loginView(msg) {
   app.innerHTML = `<div class="center"><p class="brand">한바퀴 클럽</p><h1 class="title">배우고, 기억하고,<br>해보고, 나눈다.</h1>
-    <p class="muted">초대받은 Gmail로만 들어올 수 있어요.</p>
-    <button class="btn" id="g">Google로 계속하기</button>
-    ${msg ? `<p class="err">${esc(msg)}</p>` : ''}</div>`;
+    <div class="glass"><p class="muted">초대받은 Gmail로만 들어올 수 있어요.</p>
+    <button class="btn blue" id="g">Google로 계속하기</button>
+    ${msg ? `<p class="err">${esc(msg)}</p>` : ''}</div></div>`;
   $('#g').addEventListener('click', async () => {
     const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
     if (error) loginView('로그인을 시작하지 못했어요: ' + error.message);
@@ -46,8 +70,8 @@ function loginView(msg) {
 }
 function notInvited(email) {
   app.innerHTML = `<div class="center"><p class="brand">한바퀴 클럽</p><h1 class="title">초대받지 않은 계정이에요</h1>
-    <p class="muted">${esc(email)} 계정은 명단에 없어요. 초대받은 Gmail로 다시 들어와 주세요.</p>
-    <button class="btn ghost" id="o">다른 계정으로</button></div>`;
+    <div class="glass"><p class="muted">${esc(email)} 계정은 명단에 없어요. 초대받은 Gmail로 다시 들어와 주세요.</p>
+    <button class="btn ghost" id="o">다른 계정으로</button></div></div>`;
   $('#o').addEventListener('click', async () => { await sb.auth.signOut(); boot(); });
 }
 async function boot() {
@@ -77,37 +101,63 @@ function route() {
 // ---------- home ----------
 async function viewHome() {
   const W = latestWeek();
-  if (W === null) { shell('<h1 class="title">이번 주</h1>', `<div class="sec"><p class="muted">아직 공개된 주차 글이 없어요.</p></div>`, 'home'); return; }
-  const [week, acts, logs, parts, posts, last] = await Promise.all([
+  const cw = calWeek();
+  if (W === null) { shell(`<h1 class="title xl">이번 주</h1>`, `<div class="box"><p class="muted">아직 공개된 주차 글이 없어요.</p></div>${isOwner() ? `<a class="memo-btn" href="#/admin"><span class="ic i-memo">${svg('pen')}</span><span class="tx"><b>주차 글 쓰러 가기</b><span class="s">관리에서 인터뷰에 답하면 글이 돼요</span></span></a>` : ''}`, 'home'); return; }
+  const ws = weekStart(cw);
+  const [week, acts, logs, parts, posts, last, myPosts, notes, dq, da, cwWeek] = await Promise.all([
     q(sb.from('weeks').select('*').eq('week', W).single()),
     q(sb.from('actions').select('*').eq('week', W).eq('status', 'published').order('position')),
     q(sb.from('action_logs').select('*')),
     q(sb.from('participation').select('*').eq('week', W)),
     q(sb.from('posts').select('*').is('parent_id', null).order('created_at', { ascending: false }).limit(3)),
-    canAct() ? q(sb.from('quiz_attempts').select('score,total,finished_at').eq('user_id', S.me.uid).not('finished_at', 'is', null).order('finished_at', { ascending: false }).limit(1)) : []
+    canAct() ? q(sb.from('quiz_attempts').select('score,total,finished_at').eq('user_id', S.me.uid).not('finished_at', 'is', null).order('finished_at', { ascending: false }).limit(1)) : [],
+    canAct() ? q(sb.from('posts').select('id').eq('user_id', S.me.uid).gte('created_at', ws.toISOString())) : [],
+    isOwner() ? q(sb.from('daily_notes').select('note_date').gte('note_date', ymd(ws))) : [],
+    isOwner() ? q(sb.from('quiz_questions').select('id').eq('status', 'draft')) : [],
+    isOwner() ? q(sb.from('actions').select('id').eq('status', 'draft')) : [],
+    isOwner() ? q(sb.from('weeks').select('interview,published').eq('week', cw).maybeSingle()) : null
   ]);
   const actIds = acts.map(a => a.id);
   const myPart = parts.find(p => p.user_id === S.me.uid);
   const joined = !myPart || myPart.status === 'join';
-  const head = `<h1 class="title">${esc(week.title || '이번 주')}</h1>`;
-  const numHead = `<p class="num">${W}<small>주차</small></p>`;
-  let body = numHead;
-  if (canAct()) body += `<div class="sec"><p class="muted">이번 주 나는</p>
-    <div class="seg"><button id="pj" class="${joined ? 'on' : ''}">참여할게요</button><button id="pr" class="${joined ? '' : 'on'}">이번 주 쉬어요</button></div>
-    <p class="tiny">${joined ? '참여 중이에요.' : '쉬는 주예요. 이번 주엔 아무것도 재촉하지 않아요. 언제든 다시 참여할 수 있어요.'}</p></div>`;
-  if (canAct()) body += `<div class="sec"><div class="quizcard"><span><b>퀴즈 15문제 · 10분</b><br><span class="tiny">배운 걸 기억하는지 확인. 과제와 별개예요${last.length ? ` · 지난번 ${last[0].score}/${last[0].total}` : ''}</span></span><a class="btn blue" href="#/quiz">시작</a></div></div>`;
+  const myLog = a => logs.find(l => l.action_id === a.id && l.user_id === S.me.uid);
+  const done = acts.filter(a => (myLog(a) || {}).done).length;
+  const L = last && last[0];
+  const seg = cls => `<div class="seg${cls}" role="group" aria-label="이번 주 참여"><button id="pj" class="${joined ? 'on' : ''}">${cls ? '참여' : '참여할게요'}</button><button id="pr" class="${joined ? '' : 'on'}">${cls ? '쉬어요' : '이번 주 쉬어요'}</button></div>`;
+  const head = `<div class="headrow"><div><h1 class="title xl">${W}주차</h1><p class="sub">${esc(week.title || '')}</p></div>${isOwner() ? seg(' mini') : ''}</div>`;
+  const row = (href, ic, cls, title, sub) => `<a href="${href}"><span class="ic i-${cls}">${svg(ic)}</span><span class="tx"><b>${title}</b><span>${sub}</span></span>${CHEV}</a>`;
+  const qG = { frac: L ? L.score / L.total : 0, text: L ? `${L.score}/${L.total}` : '–' };
+  const tG = { frac: acts.length ? done / acts.length : 0, text: `${done}/${acts.length}` };
+  const sG = { frac: Math.min(myPosts.length / 3, 1), text: String(myPosts.length) };
+  let body = '';
+  if (isOwner()) {
+    const days = new Set(notes.map(n => n.note_date)).size;
+    const iv = (cwWeek && cwWeek.interview) || [];
+    const answered = iv.filter(x => x.a && x.a.trim()).length;
+    const tile = (href, kind, g, name, sub) => `<a class="tile" href="${href}">${ring(60, 8, g.frac, kind, g.text, `${name} ${g.text}`)}<span class="tx"><b class="c-${kind}">${name}</b><span>${sub}</span></span></a>`;
+    if (!joined) body += `<p class="tiny">이번 주는 쉬는 중으로 표시돼 있어요.</p>`;
+    body += `<div class="tiles">${tile('#/admin', 'memo', { frac: days / 5, text: `${days}/5` }, '강의 요약', '이번 주 메모 올린 날')}${tile('#/quiz', 'quiz', qG, '퀴즈', '지난번 맞힌 문제')}${tile('#/tasks', 'task', tG, '과제', '이번 주 해본 과제')}${tile('#/board', 'share', sG, '나눔', '이번 주 쓴 글')}</div>`;
+    body += `<a class="memo-btn" href="#/admin"><span class="ic i-memo">${svg('pen')}</span><span class="tx"><b>오늘 강의 메모 올리기</b><span class="s">밤 11시에 퀴즈·과제 초안으로 바뀌어요</span></span></a>`;
+    body += `<nav class="list" aria-label="관리할 일">${row('#/admin', 'clock', 'draft', `확인할 초안 ${dq.length + da.length}개`, `퀴즈 ${dq.length} · 과제 ${da.length} · 공개 전`)}${row('#/admin', 'doc', 'gray', `${cw}주차 글 쓰기`, `인터뷰 ${answered}/${Math.max(DEFAULT_QS.length, iv.length)} 답함${cwWeek && cwWeek.published ? ' · 공개됨' : ''}`)}${row('#/status', 'status', 'gray', '실천 현황', '주차별로 해본 과제 수')}</nav>`;
+  } else if (canAct()) {
+    body += `${seg('')}<p class="tiny">${joined ? '참여 중이에요.' : '쉬는 주예요. 이번 주엔 아무것도 재촉하지 않아요. 언제든 다시 참여할 수 있어요.'}</p>`;
+    if (joined) {
+      const gauge = (href, kind, g, name) => `<a class="gauge c-${kind}" href="${href}">${ring(84, 10, g.frac, kind, g.text, `${name} ${g.text}`)}${name}</a>`;
+      body += `<div class="gauges">${gauge('#/quiz', 'quiz', qG, '퀴즈')}${gauge('#/tasks', 'task', tG, '과제')}${gauge('#/board', 'share', sG, '나눔')}</div>`;
+      const next = acts.find(a => !(myLog(a) || {}).done);
+      const nl = next && myLog(next);
+      body += `<nav class="list" aria-label="이번 주 할 일">${row('#/quiz', 'quiz', 'quiz', '퀴즈 15문제 풀기', `10분 · 기억 확인, 과제와 별개${L ? ` · 지난번 ${L.score}/${L.total}` : ''}`)}${next ? row('#/tasks', 'tasks', 'task', txt(next.body), nl && nl.plan_when ? `언제: ${esc(nl.plan_when)}` : '이번 주 과제 · 직접 해보기') : row('#/tasks', 'tasks', 'task', acts.length ? '이번 주 과제 다 했어요' : '이번 주 과제가 아직 없어요', acts.length ? `${done}/${acts.length} 해봤어요` : '올라오면 여기 보여요')}${row('#/board', 'board', 'share', '나눔에 한 줄 남기기', '생각 · 해본 결과 · 질문')}</nav>`;
+    }
+  }
   if (week.core3) body += `<div class="sec"><div class="dark"><p class="lbl">핵심 3줄</p><p class="body">${txt(week.core3)}</p></div><a href="#/week/${W}" class="muted">주차 글 전체 보기 →</a></div>`;
-  body += `<div class="sec"><h2><span class="t-task">이번 주 과제</span><small>직접 해보기</small></h2>${acts.length ? acts.map(a => {
-    const mine = logs.find(l => l.action_id === a.id && l.user_id === S.me.uid);
-    return `<div class="task"><span class="headline">${mine && mine.done ? '✓ ' : ''}${txt(a.body)}</span>${mine && mine.plan_when && !mine.done ? `<span class="tiny t-task">언제: ${esc(mine.plan_when)}</span>` : ''}</div>`;
-  }).join('') + (canAct() ? `<a class="btn red sm self-start" href="#/tasks">과제 기록하러 가기</a>` : '') : '<p class="muted">이번 주 과제가 아직 없어요.</p>'}</div>`;
+  if (!canAct()) body += `<div class="sec"><h2><span class="t-task">이번 주 과제</span><small>직접 해보기</small></h2>${acts.length ? acts.map(a => `<div class="task"><span class="headline">${txt(a.body)}</span></div>`).join('') : '<p class="muted">이번 주 과제가 아직 없어요.</p>'}</div>`;
   body += `<div class="sec"><h2>함께하는 사람들 <small>이번 주</small></h2><div class="cards3">${actors().map(m => {
     const p = parts.find(x => x.user_id === m.user_id); const rest = p && p.status === 'rest';
-    const done = logs.filter(l => l.user_id === m.user_id && l.done && actIds.includes(l.action_id)).length;
-    return `<div class="pcard${rest ? ' rest' : ''}"><b>${esc(m.name)}</b>${!m.user_id ? '아직 안 들어옴' : rest ? '쉬는 주' : `과제 ${done}/${acts.length}`}</div>`;
+    const d = logs.filter(l => l.user_id === m.user_id && l.done && actIds.includes(l.action_id)).length;
+    return `<div class="pcard${rest ? ' rest' : ''}"><b>${esc(m.name)}</b>${!m.user_id ? '아직 안 들어옴' : rest ? '쉬는 주' : `과제 ${d}/${acts.length}`}</div>`;
   }).join('')}</div></div>`;
   body += `<div class="sec"><h2>새 나눔 <small><a href="#/board">전체</a></small></h2>${posts.length ? posts.map(p => `<div class="post"><span class="meta">${esc(nameOf(p.user_id))}${p.week !== null ? ` · ${p.week}주차` : ''}</span><span class="body">${txt(p.body)}</span></div>`).join('') : '<p class="muted">아직 나눔이 없어요.</p>'}</div>`;
-  body += `<div class="sec"><a href="#/weeks" class="muted">지난 주차 모아보기 →</a></div>`;
+  body += `<a href="#/weeks" class="muted">지난 주차 모아보기 →</a>`;
   shell(head, body, 'home');
   const setPart = async st => { await q(sb.from('participation').upsert({ week: W, user_id: S.me.uid, status: st, updated_at: new Date().toISOString() })); viewHome().catch(fail); };
   if (canAct()) { $('#pj').addEventListener('click', () => setPart('join')); $('#pr').addEventListener('click', () => setPart('rest')); }
@@ -126,13 +176,13 @@ async function viewWeek(n) {
   ]);
   if (!w) { shell('<h1 class="title">없는 주차예요</h1>', '', ''); return; }
   const qa = (w.interview || []).filter(x => x.a && x.a.trim());
-  let body = `<p class="num">${n}<small>주차${w.published ? '' : ' · 비공개 초안'}</small></p>`;
+  let body = '';
   if (w.core3) body += `<div class="sec"><div class="dark"><p class="lbl">핵심 3줄</p><p class="body">${txt(w.core3)}</p></div></div>`;
   if (qa.length) body += `<div class="sec"><h2>인터뷰</h2>${qa.map((x, i) => `<div class="qa"><p class="q"><span>Q${i + 1}</span>${esc(x.q)}</p><p class="body">${txt(x.a)}</p></div>`).join('')}</div>`;
   if (w.thoughts) body += `<div class="sec"><h2>내 생각</h2><p class="body">${txt(w.thoughts)}</p></div>`;
   if (acts.length) body += `<div class="sec"><h2><span class="t-task">과제</span><small>직접 해보기</small></h2>${acts.map(a => `<div class="task">${txt(a.body)}</div>`).join('')}</div>`;
   body += `<div class="sec"><h2>나눔</h2>${thread(posts)}${composer(true)}</div>`;
-  shell(`<h1 class="title">${esc(w.title || n + '주차')}</h1>`, body, 'weeks');
+  shell(`<h1 class="title xl">${n}주차</h1><p class="sub">${esc(w.title || '')}${w.published ? '' : ' · 비공개 초안'}</p>`, body, 'weeks');
   bindThread(n, () => viewWeek(n));
 }
 
@@ -146,7 +196,7 @@ function thread(posts) {
     <div class="rbox" data-for="${p.id}" hidden><textarea id="r-${p.id}" placeholder="답글을 남겨 주세요"></textarea><button class="btn sm rsend" data-id="${p.id}">답글 달기</button></div></div>`).join('');
 }
 const delBtn = p => (p.user_id === S.me.uid || isOwner()) ? `<button class="btn ghost sm del" data-id="${p.id}">지우기</button>` : '';
-const composer = () => canAct() ? `<div class="box"><textarea id="newpost" placeholder="생각, 해본 결과, 질문을 남겨 주세요"></textarea><button class="btn" id="send">올리기</button></div>` : '<p class="tiny">조언자는 답글을 달 수 있어요.</p>';
+const composer = () => canAct() ? `<div class="box"><textarea id="newpost" placeholder="생각, 해본 결과, 질문을 남겨 주세요"></textarea><button class="btn green" id="send">올리기</button></div>` : '<p class="tiny">조언자는 답글을 달 수 있어요.</p>';
 function bindThread(week, reload) {
   on('.rbtn', 'click', e => { const b = app.querySelector(`.rbox[data-for="${e.target.dataset.id}"]`); b.hidden = !b.hidden; });
   on('.rsend', 'click', async e => {
@@ -186,7 +236,7 @@ async function viewTasks() {
       <label class="f">언제·어디서 할까요?<input class="pw" value="${esc(mine.plan_when || '')}" placeholder="예: 토요일 아침, 거실에서"></label>
       <label class="chk"><input type="checkbox" class="dn" ${mine.done ? 'checked' : ''}> 해봤어요</label>
       <label class="f">해보니 어땠나요? (한 줄)<input class="nt" value="${esc(mine.note || '')}"></label>
-      <div class="row"><button class="btn sm sv">저장</button><span class="tiny st"></span></div>
+      <div class="row"><button class="btn red sm sv">저장</button><span class="tiny st"></span></div>
       ${others.length ? `<div class="who">${others.map(o => `<div>✓ ${esc(nameOf(o.user_id))}${o.note ? `: ${esc(o.note)}` : ''}</div>`).join('')}</div>` : ''}</div>`;
   }).join('') || '<p class="pad muted">이번 주 과제가 아직 없어요.</p>';
   shell(`<h1 class="title">${W}주차 과제</h1>`, body, 'tasks');
@@ -228,7 +278,7 @@ function renderQuestion() {
     <p class="tiny t-quiz">${it.kind === 'review' ? '복습 문제 · ' : ''}${it.week}주차</p>
     <h2 class="q-title">${esc(it.question)}</h2>
     ${it.choices.map((c, k) => `<button class="choice${Q.ans[it.id] === k ? ' on' : ''}" data-k="${k}">${k + 1}. ${esc(c)}</button>`).join('')}
-    <div class="row mt">${Q.i > 0 ? '<button class="btn ghost" id="prev">이전</button>' : ''}${Q.i < Q.qs.length - 1 ? '<button class="btn grow" id="next">다음 문제</button>' : '<button class="btn blue grow" id="fin">제출하고 결과 보기</button>'}</div></div>`, 'quiz');
+    <div class="row mt">${Q.i > 0 ? '<button class="btn ghost" id="prev">이전</button>' : ''}${Q.i < Q.qs.length - 1 ? '<button class="btn blue grow" id="next">다음 문제</button>' : '<button class="btn blue grow" id="fin">제출하고 결과 보기</button>'}</div></div>`, 'quiz');
   on('.choice', 'click', e => { Q.ans[it.id] = +e.currentTarget.dataset.k; renderQuestion(); });
   if ($('#prev')) $('#prev').addEventListener('click', () => { Q.i--; renderQuestion(); });
   if ($('#next')) $('#next').addEventListener('click', () => { Q.i++; renderQuestion(); });
@@ -289,7 +339,7 @@ async function viewAdmin() {
   let body = `<div class="sec"><h2>오늘 강의 메모 <small>매일 밤 11시에 Claude가 퀴즈·과제 초안을 만들어요</small></h2>
     <div class="box"><label class="f">몇 주차 내용인가요?<input id="nw" type="number" min="0" max="60" value="${cw}"></label>
     <label class="f">들은 내용을 내 말로 (캡처·받아쓰기 원문은 올리지 않기)<textarea id="nb" class="tall"></textarea></label>
-    <div class="row"><button class="btn ghost sm vend" data-t="nb">업체 설명 표시 넣기</button><button class="btn" id="ns">메모 저장</button><span class="tiny" id="nst"></span></div></div>
+    <div class="row"><button class="btn ghost sm vend" data-t="nb">업체 설명 표시 넣기</button><button class="btn purple" id="ns">메모 저장</button><span class="tiny" id="nst"></span></div></div>
     ${notes.map(n => `<p class="tiny">${n.note_date} · ${n.week}주차 · ${n.processed ? '초안 만듦' : '오늘 밤 처리 예정'} · ${esc(n.body.slice(0, 40))}…</p>`).join('')}</div>`;
   body += `<div class="sec"><h2>퀴즈 초안 ${dq.length}개 <small>확인 후 공개해야 친구들에게 보여요</small></h2>${dq.map(x => `<div class="box draft" data-id="${x.id}">
     <label class="f">${x.week}주차 문제<textarea class="qq short">${esc(x.question)}</textarea></label>
@@ -304,7 +354,7 @@ async function viewAdmin() {
     <div class="box"><label class="f">주차<select id="ew">${Array.from({ length: 40 }, (_, i) => `<option value="${i}" ${i === cw ? 'selected' : ''}>${i}주차${allW.find(w => w.week === i) ? (allW.find(w => w.week === i).published ? ' (공개)' : ' (초안)') : ''}</option>`).join('')}</select></label>
     <div id="editor"></div></div></div>`;
   body += `<div class="sec"><h2>함께하는 사람</h2>${S.members.map(m => `<p>${esc(m.name)} · ${m.role === 'owner' ? '관리자' : m.role === 'member' ? '참여자' : '조언자(읽기+댓글)'} · ${m.user_id ? '들어온 적 있음' : '아직 안 들어옴'}</p>`).join('')}<p class="tiny">사람 추가·변경은 Claude에게 이메일과 역할을 알려 주세요.</p></div>`;
-  shell('<h1 class="title">관리</h1>', body, '');
+  shell('<h1 class="title">관리</h1>', body, 'admin');
   bindVendor();
   $('#ns').addEventListener('click', async () => {
     const b = $('#nb').value.trim(); if (!b) return;
