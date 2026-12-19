@@ -25,8 +25,8 @@ function shell(head, body, tab) {
   const tabs = canAct()
     ? [['#/', '이번 주', 'home'], ['#/quiz', '퀴즈', 'quiz'], ['#/tasks', '과제', 'tasks'], ['#/board', '나눔', 'board'], ['#/status', '현황', 'status']]
     : [['#/', '이번 주', 'home'], ['#/weeks', '주차', 'weeks'], ['#/board', '나눔', 'board'], ['#/status', '현황', 'status']];
-  app.innerHTML = `<header class="top"><div><p class="brand">한바퀴 클럽${isOwner() ? ' · <a href="#/admin">관리</a>' : ''}</p>${head}</div>
-    <div class="row"><span class="tiny">${esc(S.me.name)}${S.me.role === 'viewer' ? ' (조언자)' : ''}</span><button class="btn ghost sm" id="logout">나가기</button></div></header>
+  app.innerHTML = `<header class="top"><div class="top-in"><div><p class="brand">한바퀴 클럽${isOwner() ? ' · <a href="#/admin">관리</a>' : ''}</p>${head}</div>
+    <div class="row"><span class="tiny">${esc(S.me.name)}${S.me.role === 'viewer' ? ' (조언자)' : ''}</span><button class="btn ghost sm" id="logout">나가기</button></div></div></header>
     <main class="wrap">${body}</main>
     <nav class="nav">${tabs.map(([h, l, k]) => `<a href="${h}" class="${k}${k === tab ? ' on' : ''}">${l}</a>`).join('')}</nav>`;
   $('#logout').addEventListener('click', async () => { await sb.auth.signOut(); location.hash = ''; boot(); });
@@ -90,17 +90,17 @@ async function viewHome() {
   const myPart = parts.find(p => p.user_id === S.me.uid);
   const joined = !myPart || myPart.status === 'join';
   const head = `<h1 class="title">${esc(week.title || '이번 주')}</h1>`;
-  const numHead = `<div class="row" style="justify-content:space-between;align-items:flex-end"><span class="num">${W}<small>주차</small></span></div>`;
+  const numHead = `<p class="num">${W}<small>주차</small></p>`;
   let body = numHead;
   if (canAct()) body += `<div class="sec"><p class="muted">이번 주 나는</p>
     <div class="seg"><button id="pj" class="${joined ? 'on' : ''}">참여할게요</button><button id="pr" class="${joined ? '' : 'on'}">이번 주 쉬어요</button></div>
     <p class="tiny">${joined ? '참여 중이에요.' : '쉬는 주예요. 이번 주엔 아무것도 재촉하지 않아요. 언제든 다시 참여할 수 있어요.'}</p></div>`;
   if (canAct()) body += `<div class="sec"><div class="quizcard"><span><b>퀴즈 15문제 · 10분</b><br><span class="tiny">배운 걸 기억하는지 확인. 과제와 별개예요${last.length ? ` · 지난번 ${last[0].score}/${last[0].total}` : ''}</span></span><a class="btn blue" href="#/quiz">시작</a></div></div>`;
   if (week.core3) body += `<div class="sec"><div class="dark"><p class="lbl">핵심 3줄</p><p class="body">${txt(week.core3)}</p></div><a href="#/week/${W}" class="muted">주차 글 전체 보기 →</a></div>`;
-  body += `<div class="sec"><h2><span style="color:var(--red)">이번 주 과제</span><small>직접 해보기</small></h2>${acts.length ? acts.map(a => {
+  body += `<div class="sec"><h2><span class="t-task">이번 주 과제</span><small>직접 해보기</small></h2>${acts.length ? acts.map(a => {
     const mine = logs.find(l => l.action_id === a.id && l.user_id === S.me.uid);
-    return `<div class="task"><span style="font-weight:800">${mine && mine.done ? '✓ ' : ''}${txt(a.body)}</span>${mine && mine.plan_when && !mine.done ? `<span class="tiny" style="color:var(--red);font-weight:800">언제: ${esc(mine.plan_when)}</span>` : ''}</div>`;
-  }).join('') + (canAct() ? `<a class="btn red sm" href="#/tasks" style="align-self:flex-start">과제 기록하러 가기</a>` : '') : '<p class="muted">이번 주 과제가 아직 없어요.</p>'}</div>`;
+    return `<div class="task"><span class="headline">${mine && mine.done ? '✓ ' : ''}${txt(a.body)}</span>${mine && mine.plan_when && !mine.done ? `<span class="tiny t-task">언제: ${esc(mine.plan_when)}</span>` : ''}</div>`;
+  }).join('') + (canAct() ? `<a class="btn red sm self-start" href="#/tasks">과제 기록하러 가기</a>` : '') : '<p class="muted">이번 주 과제가 아직 없어요.</p>'}</div>`;
   body += `<div class="sec"><h2>함께하는 사람들 <small>이번 주</small></h2><div class="cards3">${actors().map(m => {
     const p = parts.find(x => x.user_id === m.user_id); const rest = p && p.status === 'rest';
     const done = logs.filter(l => l.user_id === m.user_id && l.done && actIds.includes(l.action_id)).length;
@@ -126,11 +126,11 @@ async function viewWeek(n) {
   ]);
   if (!w) { shell('<h1 class="title">없는 주차예요</h1>', '', ''); return; }
   const qa = (w.interview || []).filter(x => x.a && x.a.trim());
-  let body = `<div class="row" style="margin-top:16px"><span class="num">${n}</span><span class="muted">${w.published ? '' : '(비공개 초안)'}</span></div>`;
+  let body = `<p class="num">${n}<small>주차${w.published ? '' : ' · 비공개 초안'}</small></p>`;
   if (w.core3) body += `<div class="sec"><div class="dark"><p class="lbl">핵심 3줄</p><p class="body">${txt(w.core3)}</p></div></div>`;
   if (qa.length) body += `<div class="sec"><h2>인터뷰</h2>${qa.map((x, i) => `<div class="qa"><p class="q"><span>Q${i + 1}</span>${esc(x.q)}</p><p class="body">${txt(x.a)}</p></div>`).join('')}</div>`;
   if (w.thoughts) body += `<div class="sec"><h2>내 생각</h2><p class="body">${txt(w.thoughts)}</p></div>`;
-  if (acts.length) body += `<div class="sec"><h2><span style="color:var(--red)">과제</span><small>직접 해보기</small></h2>${acts.map(a => `<div class="task">${txt(a.body)}</div>`).join('')}</div>`;
+  if (acts.length) body += `<div class="sec"><h2><span class="t-task">과제</span><small>직접 해보기</small></h2>${acts.map(a => `<div class="task">${txt(a.body)}</div>`).join('')}</div>`;
   body += `<div class="sec"><h2>나눔</h2>${thread(posts)}${composer(true)}</div>`;
   shell(`<h1 class="title">${esc(w.title || n + '주차')}</h1>`, body, 'weeks');
   bindThread(n, () => viewWeek(n));
@@ -182,7 +182,7 @@ async function viewTasks() {
   body += acts.map(a => {
     const mine = logs.find(l => l.action_id === a.id && l.user_id === S.me.uid) || {};
     const others = logs.filter(l => l.action_id === a.id && l.user_id !== S.me.uid && l.done);
-    return `<div class="sec task" data-id="${a.id}"><h2 style="font-size:17px">${txt(a.body)}</h2>
+    return `<div class="sec task" data-id="${a.id}"><h2>${txt(a.body)}</h2>
       <label class="f">언제·어디서 할까요?<input class="pw" value="${esc(mine.plan_when || '')}" placeholder="예: 토요일 아침, 거실에서"></label>
       <label class="chk"><input type="checkbox" class="dn" ${mine.done ? 'checked' : ''}> 해봤어요</label>
       <label class="f">해보니 어땠나요? (한 줄)<input class="nt" value="${esc(mine.note || '')}"></label>
@@ -205,10 +205,10 @@ async function viewQuiz() {
   if (S.quiz && !S.quiz.done) return renderQuestion();
   const hist = await q(sb.from('quiz_attempts').select('score,total,finished_at').eq('user_id', S.me.uid).not('finished_at', 'is', null).order('finished_at', { ascending: false }).limit(5));
   const head = '<h1 class="title">퀴즈</h1>';
-  shell(head, `<div class="sec"><div class="qhead"><p class="lbl">배운 걸 기억하는지 확인 · 과제와 별개</p><p style="font-size:22px;font-weight:900">최대 15문제 · 제한시간 10분</p></div>
+  shell(head, `<div class="sec"><div class="qhead"><p class="lbl">배운 걸 기억하는지 확인 · 과제와 별개</p><p class="h-title">최대 15문제 · 제한시간 10분</p></div>
     <p class="muted">이번 주 새 문제와, 예전에 틀렸거나 복습할 때가 된 문제가 섞여 나와요. 시간이 끝나면 푼 데까지 채점돼요.</p>
     <button class="btn blue" id="go">퀴즈 시작</button></div>
-    ${hist.length ? `<div class="sec"><h2>최근 점수</h2>${hist.slice().reverse().map(h => `<div class="bar"><span style="width:84px">${fmtDate(h.finished_at)}</span><div class="t"><div style="width:${Math.round(h.score / h.total * 100)}%"></div></div><b>${h.score}/${h.total}</b></div>`).join('')}</div>` : ''}`, 'quiz');
+    ${hist.length ? `<div class="sec"><h2>최근 점수</h2>${hist.slice().reverse().map(h => `<div class="bar"><span class="bar-date">${fmtDate(h.finished_at)}</span><div class="t"><div style="width:${Math.round(h.score / h.total * 100)}%"></div></div><b>${h.score}/${h.total}</b></div>`).join('')}</div>` : ''}`, 'quiz');
   $('#go').addEventListener('click', async e => {
     e.target.disabled = true;
     try {
@@ -223,12 +223,12 @@ function renderQuestion() {
   const Q = S.quiz, it = Q.qs[Q.i];
   const left = () => Math.max(0, Math.round((Q.end - Date.now()) / 1000));
   const mmss = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-  shell('<h1 class="title">퀴즈</h1>', `<div class="sec"><div class="qhead"><p class="lbl">기억 확인 · 과제와 별개</p><div class="row" style="justify-content:space-between"><b>${Q.i + 1} / ${Q.qs.length}</b><b id="clock" style="font-size:26px">${mmss(left())}</b></div></div>
+  shell('<h1 class="title">퀴즈</h1>', `<div class="sec"><div class="qhead"><p class="lbl">기억 확인 · 과제와 별개</p><div class="row between"><b class="h-title">${Q.i + 1} / ${Q.qs.length}</b><b id="clock" class="clock">${mmss(left())}</b></div></div>
     <div class="qbar"><div style="width:${Math.round((Q.i + 1) / Q.qs.length * 100)}%"></div></div>
-    <p class="tiny" style="color:var(--blue);font-weight:800">${it.kind === 'review' ? '복습 문제 · ' : ''}${it.week}주차</p>
-    <h2 style="font-size:20px;line-height:1.45">${esc(it.question)}</h2>
+    <p class="tiny t-quiz">${it.kind === 'review' ? '복습 문제 · ' : ''}${it.week}주차</p>
+    <h2 class="q-title">${esc(it.question)}</h2>
     ${it.choices.map((c, k) => `<button class="choice${Q.ans[it.id] === k ? ' on' : ''}" data-k="${k}">${k + 1}. ${esc(c)}</button>`).join('')}
-    <div class="row" style="margin-top:8px">${Q.i > 0 ? '<button class="btn ghost" id="prev">이전</button>' : ''}${Q.i < Q.qs.length - 1 ? '<button class="btn" id="next" style="flex:1">다음 문제</button>' : '<button class="btn blue" id="fin" style="flex:1">제출하고 결과 보기</button>'}</div></div>`, 'quiz');
+    <div class="row mt">${Q.i > 0 ? '<button class="btn ghost" id="prev">이전</button>' : ''}${Q.i < Q.qs.length - 1 ? '<button class="btn grow" id="next">다음 문제</button>' : '<button class="btn blue grow" id="fin">제출하고 결과 보기</button>'}</div></div>`, 'quiz');
   on('.choice', 'click', e => { Q.ans[it.id] = +e.currentTarget.dataset.k; renderQuestion(); });
   if ($('#prev')) $('#prev').addEventListener('click', () => { Q.i--; renderQuestion(); });
   if ($('#next')) $('#next').addEventListener('click', () => { Q.i++; renderQuestion(); });
@@ -243,8 +243,8 @@ async function submitQuiz() {
     const r = await q(sb.rpc('submit_quiz', { p_attempt: Q.id, p_answers: Q.ans }));
     const wrong = (r.items || []).filter(x => !x.correct);
     const sec = r.seconds || 0;
-    shell('<h1 class="title">퀴즈 결과</h1>', `<div class="sec"><div class="qhead"><p class="lbl">퀴즈 결과 · 과제 완료와는 별개예요</p><p><span class="num">${r.score}</span> <b style="font-size:20px">/ ${r.total} 맞음</b></p><p class="tiny" style="color:#e6ecf7">걸린 시간 ${Math.floor(sec / 60)}분 ${sec % 60}초</p></div></div>
-      <div class="sec"><h2>틀린 문제 ${wrong.length}개</h2>${wrong.map(x => `<div class="qa"><p class="q">${esc(x.question)}</p><p>내 답: ${x.chosen === null || x.chosen === undefined ? '(안 풂)' : esc(x.choices[x.chosen])} · <b style="color:var(--blue)">정답</b> ${esc(x.choices[x.answer_idx])}</p>${x.explanation ? `<p class="why">${esc(x.explanation)}</p>` : ''}</div>`).join('') || '<p class="ok">모두 맞았어요!</p>'}
+    shell('<h1 class="title">퀴즈 결과</h1>', `<div class="sec"><div class="qhead"><p class="lbl">퀴즈 결과 · 과제 완료와는 별개예요</p><p class="num t-quiz">${r.score}<small>/ ${r.total} 맞음</small></p><p class="tiny">걸린 시간 ${Math.floor(sec / 60)}분 ${sec % 60}초</p></div></div>
+      <div class="sec"><h2>틀린 문제 ${wrong.length}개</h2>${wrong.map(x => `<div class="qa"><p class="q">${esc(x.question)}</p><p>내 답: ${x.chosen === null || x.chosen === undefined ? '(안 풂)' : esc(x.choices[x.chosen])} · <b class="t-quiz">정답</b> ${esc(x.choices[x.answer_idx])}</p>${x.explanation ? `<p class="why">${esc(x.explanation)}</p>` : ''}</div>`).join('') || '<p class="ok">모두 맞았어요!</p>'}
       ${wrong.length ? '<p class="tiny">틀린 문제는 다음 퀴즈에 다시 나와요.</p>' : ''}</div>
       <div class="sec"><button class="btn" id="again">다시 풀기</button><a class="btn red" href="#/tasks">이번 주 과제 하러 가기</a></div>`, 'quiz');
     $('#again').addEventListener('click', () => { S.quiz = null; viewQuiz().catch(fail); });
@@ -288,11 +288,11 @@ async function viewAdmin() {
   const cw = calWeek();
   let body = `<div class="sec"><h2>오늘 강의 메모 <small>매일 밤 11시에 Claude가 퀴즈·과제 초안을 만들어요</small></h2>
     <div class="box"><label class="f">몇 주차 내용인가요?<input id="nw" type="number" min="0" max="60" value="${cw}"></label>
-    <label class="f">들은 내용을 내 말로 (캡처·받아쓰기 원문은 올리지 않기)<textarea id="nb" style="min-height:160px"></textarea></label>
+    <label class="f">들은 내용을 내 말로 (캡처·받아쓰기 원문은 올리지 않기)<textarea id="nb" class="tall"></textarea></label>
     <div class="row"><button class="btn ghost sm vend" data-t="nb">업체 설명 표시 넣기</button><button class="btn" id="ns">메모 저장</button><span class="tiny" id="nst"></span></div></div>
     ${notes.map(n => `<p class="tiny">${n.note_date} · ${n.week}주차 · ${n.processed ? '초안 만듦' : '오늘 밤 처리 예정'} · ${esc(n.body.slice(0, 40))}…</p>`).join('')}</div>`;
   body += `<div class="sec"><h2>퀴즈 초안 ${dq.length}개 <small>확인 후 공개해야 친구들에게 보여요</small></h2>${dq.map(x => `<div class="box draft" data-id="${x.id}">
-    <label class="f">${x.week}주차 문제<textarea class="qq" style="min-height:60px">${esc(x.question)}</textarea></label>
+    <label class="f">${x.week}주차 문제<textarea class="qq short">${esc(x.question)}</textarea></label>
     ${x.choices.map((c, k) => `<label class="f">보기 ${k + 1}<input class="qc" value="${esc(c)}"></label>`).join('')}
     <label class="f">정답<select class="qa">${x.choices.map((c, k) => `<option value="${k}" ${k === x.answer_idx ? 'selected' : ''}>보기 ${k + 1}</option>`).join('')}</select></label>
     <label class="f">해설<input class="qe" value="${esc(x.explanation)}"></label>
