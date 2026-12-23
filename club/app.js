@@ -33,7 +33,8 @@ const IC = {
   admin: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   pen: '<path d="M5 19h14M7 15l8.5-8.5 2 2L9 17H7z"/>',
   clock: '<path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="8"/>',
-  doc: '<path d="M7 4h7l4 4v12H7z"/><path d="M14 4v4h4"/>'
+  doc: '<path d="M7 4h7l4 4v12H7z"/><path d="M14 4v4h4"/>',
+  play: '<circle cx="12" cy="12" r="8"/><path d="m10.5 9 4.5 3-4.5 3z"/>'
 };
 const svg = k => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k] || ''}</svg>`;
 const CHEV = '<svg class="chev" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m1.5 1.5 5 5.5-5 5.5"/></svg>';
@@ -54,6 +55,12 @@ function shell(head, body, tab) {
     <main class="wrap">${body}</main>
     <nav class="nav" aria-label="메뉴">${tabs.map(([h, l, k]) => `<a href="${h}" class="${k}${k === tab ? ' on' : ''}"${k === tab ? ' aria-current="page"' : ''}>${svg(k)}${l}</a>`).join('')}</nav>`;
   $('#logout').addEventListener('click', async () => { await sb.auth.signOut(); location.hash = ''; boot(); });
+}
+// 추천 영상: weeks.recs = [{ url, title, len, why }] — 유튜브 https 링크만 보여 줌
+function recList(recs) {
+  const ok = (Array.isArray(recs) ? recs : []).filter(r => r && /^https:\/\/(www\.youtube\.com|youtu\.be)\//.test(r.url || ''));
+  if (!ok.length) return '';
+  return `<div class="sec"><h2>추천 영상 <small>주언규PD 유튜브</small></h2><nav class="list" aria-label="추천 영상">${ok.map(r => `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer"><span class="ic i-gray">${svg('play')}</span><span class="tx"><b>${esc(r.title)}</b><span>${r.len ? `${esc(r.len)} · ` : ''}${esc(r.why)}</span></span>${CHEV}</a>`).join('')}</nav></div>`;
 }
 function fail(e) { console.error(e); app.insertAdjacentHTML('afterbegin', `<p class="pad err">문제가 생겼어요: ${esc(e.message || e)}</p>`); }
 
@@ -178,9 +185,11 @@ async function viewWeek(n) {
   const qa = (w.interview || []).filter(x => x.a && x.a.trim());
   let body = '';
   if (w.core3) body += `<div class="sec"><div class="dark"><p class="lbl">핵심 3줄</p><p class="body">${txt(w.core3)}</p></div></div>`;
+  if (w.summary) body += `<div class="sec"><h2>강의 요약</h2><div class="box"><p class="body">${txt(w.summary)}</p></div></div>`;
   if (qa.length) body += `<div class="sec"><h2>인터뷰</h2>${qa.map((x, i) => `<div class="qa"><p class="q"><span>Q${i + 1}</span>${esc(x.q)}</p><p class="body">${txt(x.a)}</p></div>`).join('')}</div>`;
   if (w.thoughts) body += `<div class="sec"><h2>내 생각</h2><p class="body">${txt(w.thoughts)}</p></div>`;
   if (acts.length) body += `<div class="sec"><h2><span class="t-task">과제</span><small>직접 해보기</small></h2>${acts.map(a => `<div class="task">${txt(a.body)}</div>`).join('')}</div>`;
+  body += recList(w.recs);
   body += `<div class="sec"><h2>나눔</h2>${thread(posts)}${composer(true)}</div>`;
   shell(`<h1 class="title xl">${n}주차</h1><p class="sub">${esc(w.title || '')}${w.published ? '' : ' · 비공개 초안'}</p>`, body, 'weeks');
   bindThread(n, () => viewWeek(n));
@@ -222,7 +231,10 @@ async function viewBoard() {
 
 // ---------- tasks ----------
 async function viewTasks() {
-  const W = latestWeek();
+  const last = latestWeek();
+  // 새 주차에 아직 과제가 없으면, 과제가 있는 가장 최근 주차를 보여 줌
+  const withActs = last === null ? [] : await q(sb.from('actions').select('week').eq('status', 'published').lte('week', last).order('week', { ascending: false }).limit(1));
+  const W = withActs.length ? withActs[0].week : last;
   if (W === null) { shell('<h1 class="title">과제</h1>', '<p class="pad muted">아직 과제가 없어요.</p>', 'tasks'); return; }
   const [acts, logs] = await Promise.all([
     q(sb.from('actions').select('*').eq('week', W).eq('status', 'published').order('position')),
@@ -374,11 +386,12 @@ async function viewAdmin() {
   });
   const loadEditor = async () => {
     const n = +$('#ew').value;
-    const w = await q(sb.from('weeks').select('*').eq('week', n).maybeSingle()) || { week: n, title: '', core3: '', interview: [], thoughts: '', published: false };
+    const w = await q(sb.from('weeks').select('*').eq('week', n).maybeSingle()) || { week: n, title: '', core3: '', summary: '', interview: [], thoughts: '', published: false };
     const iv = DEFAULT_QS.map(qq => ({ q: qq, a: '' }));
     (w.interview || []).forEach(x => { const f = iv.find(y => y.q === x.q); if (f) f.a = x.a; else iv.push({ q: x.q, a: x.a || '' }); });
     $('#editor').innerHTML = `<label class="f">제목<input id="et" value="${esc(w.title)}"></label>
       <label class="f">핵심 3줄<textarea id="ec">${esc(w.core3)}</textarea></label>
+      <label class="f">강의 요약<textarea id="esum">${esc(w.summary)}</textarea></label>
       ${iv.map((x, i) => `<label class="f">Q${i + 1}. ${esc(x.q)}<textarea class="ei" id="ei${i}" data-q="${esc(x.q)}">${esc(x.a)}</textarea></label>`).join('')}
       <label class="f">내 생각<textarea id="eth">${esc(w.thoughts)}</textarea></label>
       <label class="chk"><input type="checkbox" id="ep" ${w.published ? 'checked' : ''}> 친구들에게 공개</label>
@@ -387,7 +400,7 @@ async function viewAdmin() {
     $('#es').addEventListener('click', async () => {
       const interview = [...app.querySelectorAll('.ei')].map(t => ({ q: t.dataset.q, a: t.value }));
       try {
-        await q(sb.from('weeks').upsert({ week: n, title: $('#et').value, core3: $('#ec').value, interview, thoughts: $('#eth').value, published: $('#ep').checked, updated_at: new Date().toISOString() }));
+        await q(sb.from('weeks').upsert({ week: n, title: $('#et').value, core3: $('#ec').value, summary: $('#esum').value, interview, thoughts: $('#eth').value, published: $('#ep').checked, updated_at: new Date().toISOString() }));
         S.weeks = await q(sb.from('weeks').select('week,title,published').order('week'));
         $('#est').textContent = '저장했어요'; $('#est').className = 'tiny ok';
       } catch (x) { $('#est').textContent = '저장 실패: ' + x.message; $('#est').className = 'tiny err'; }
